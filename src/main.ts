@@ -1,51 +1,65 @@
 import * as d3 from 'd3';
+import { createControls, assignRandomProbabilitiesToTree } from './controls';
 
-const app = document.getElementById('app');
+export type TreeNode = {
+  name: string;
+  probability?: number;
+  children: TreeNode[];
+};
 
-if (app) {
-  const width = 800;
-  const height = 600;
-  const margin = { top: 50, right: 50, bottom: 50, left: 50 };
+type Dimensions = {
+  width: number;
+  height: number;
+  margin: { top: number; right: number; bottom: number; left: number };
+};
+
+function createSvg(container: HTMLElement, dimensions: Dimensions) {
+  d3.select(container).selectAll('*').remove();
 
   const svg = d3
-    .select(app)
+    .select(container)
     .append('svg')
-    .attr('width', width)
-    .attr('height', height);
+    .attr('width', dimensions.width)
+    .attr('height', dimensions.height);
 
   const g = svg
     .append('g')
-    .attr('transform', `translate(${margin.left},${margin.top})`);
+    .attr(
+      'transform',
+      `translate(${dimensions.margin.left},${dimensions.margin.top})`
+    );
 
-  const treeData = {
-    name: 'Event',
-    children: [
-      { name: 'Outcome 1', probability: 0.5 },
-      { name: 'Outcome 2', probability: 0.5 },
-    ],
-  };
+  return { svg, g };
+}
 
-  type TreeNode = {
-    name: string;
-    probability?: number;
-    children?: TreeNode[];
-  };
-
-  const root = d3.hierarchy<TreeNode>(treeData);
-  const treeLayout = d3
-    .tree<TreeNode>()
+function createTreeLayout<T>(dimensions: Dimensions): d3.TreeLayout<T> {
+  return d3
+    .tree<T>()
     .size([
-      width - margin.left - margin.right,
-      height - margin.top - margin.bottom,
+      dimensions.width - dimensions.margin.left - dimensions.margin.right,
+      dimensions.height - dimensions.margin.top - dimensions.margin.bottom,
     ]);
-  treeLayout(root);
+}
 
-  const linkGenerator = d3
-    // TODO: Support a horizontal tree layout
-    .linkVertical<d3.HierarchyLink<TreeNode>, d3.HierarchyNode<TreeNode>>()
-    .x((d) => d.x ?? 0)
-    .y((d) => d.y ?? 0);
+function createLinkGenerator<T>(): d3.Link<
+  any,
+  d3.HierarchyLink<T>,
+  d3.HierarchyNode<T>
+> {
+  return (
+    d3
+      // TODO: Support a horizontal tree layout
+      .linkVertical<d3.HierarchyLink<T>, d3.HierarchyNode<T>>()
+      .x((d) => d.x ?? 0)
+      .y((d) => d.y ?? 0)
+  );
+}
 
+function renderLinks<T extends TreeNode>(
+  g: d3.Selection<SVGGElement, unknown, null, undefined>,
+  root: d3.HierarchyNode<T>,
+  linkGenerator: d3.Link<any, d3.HierarchyLink<T>, d3.HierarchyNode<T>>
+) {
   const links = g
     .selectAll('.link')
     .data(root.links())
@@ -74,7 +88,12 @@ if (app) {
       }
     }
   });
+}
 
+function renderNodes<T extends TreeNode>(
+  g: d3.Selection<SVGGElement, unknown, null, undefined>,
+  root: d3.HierarchyNode<T>
+) {
   const nodes = g
     .selectAll('.node')
     .data(root.descendants())
@@ -100,4 +119,37 @@ if (app) {
       const label = d.data.name;
       return label.length > 10 ? label.substring(0, 10) : label;
     });
+}
+
+function renderTree(container: HTMLElement, treeData: TreeNode) {
+  const dimensions: Dimensions = {
+    width: 800,
+    height: 600,
+    margin: { top: 50, right: 50, bottom: 50, left: 50 },
+  };
+
+  const { g } = createSvg(container, dimensions);
+  const root = d3.hierarchy<TreeNode>(treeData);
+  const treeLayout = createTreeLayout<TreeNode>(dimensions);
+  treeLayout(root);
+
+  const linkGenerator = createLinkGenerator<TreeNode>();
+  renderLinks(g, root, linkGenerator);
+  renderNodes(g, root);
+}
+
+const app = document.getElementById('app');
+const controlsContainer = document.getElementById('controls');
+
+if (app && controlsContainer) {
+  let treeData: TreeNode = {
+    name: 'Event',
+    children: [],
+  };
+
+  assignRandomProbabilitiesToTree(treeData);
+
+  createControls(controlsContainer, treeData, (data) => {
+    renderTree(app, data);
+  });
 }
