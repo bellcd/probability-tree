@@ -3,8 +3,6 @@ import * as d3 from 'd3';
 const app = document.getElementById('app');
 
 if (app) {
-  app.innerHTML = '<h1>Probability Tree</h1>';
-
   const width = 800;
   const height = 600;
   const margin = { top: 50, right: 50, bottom: 50, left: 50 };
@@ -37,15 +35,16 @@ if (app) {
   const treeLayout = d3
     .tree<TreeNode>()
     .size([
-      height - margin.top - margin.bottom,
       width - margin.left - margin.right,
+      height - margin.top - margin.bottom,
     ]);
   treeLayout(root);
 
   const linkGenerator = d3
-    .linkHorizontal<d3.HierarchyLink<TreeNode>, d3.HierarchyNode<TreeNode>>()
-    .x((d) => d.y ?? 0)
-    .y((d) => d.x ?? 0);
+    // TODO: Support a horizontal tree layout
+    .linkVertical<d3.HierarchyLink<TreeNode>, d3.HierarchyNode<TreeNode>>()
+    .x((d) => d.x ?? 0)
+    .y((d) => d.y ?? 0);
 
   const links = g
     .selectAll('.link')
@@ -81,7 +80,7 @@ if (app) {
     .data(root.descendants())
     .join('g')
     .attr('class', 'node')
-    .attr('transform', (d) => `translate(${d.y},${d.x})`);
+    .attr('transform', (d) => `translate(${d.x},${d.y})`);
 
   nodes
     .append('circle')
